@@ -1187,6 +1187,7 @@ core_sources = files(
   'src/input/tiled_edges.cpp',
   'src/input/touch_devices.cpp',
   'src/input/touch_points.cpp',
+  'src/input/touch_swipe.cpp',
   'src/input/wheel_input.cpp',
   'src/input/window_drag.cpp',
   'src/input/window_move.cpp',

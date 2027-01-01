@@ -203,6 +203,8 @@ SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="1234", ATTRS{idProduct}=
 
 Two identical touchscreens share these IDs; match on `ATTRS{name}` or the physical path (`KERNELS==`) instead.
 
+Three- and four-finger swipes on a touchscreen do what [`[input.touchpad.gestures]`](#touchpad-gestures) sets for their direction. The content stays under the fingers, so `natural_scroll` does not apply, and the application's touches are cancelled when the swipe takes over. Fingers on a panel, such as an on-screen keyboard, stay with the panel. Pinches always go to the application.
+
 ## Per-device overrides
 
 Use `[[input.device]]` for one device. `name` must exactly match the `Device` value from `libinput list-devices`, case included.

@@ -21,7 +21,8 @@ namespace umbriel {
   enum class WorkspaceAxis;
 
   // Recognizes touchpad gestures and runs the ones that belong to the compositor: strip scrolls, workspace switches and
-  // the overview. The rest go to the client under the pointer.
+  // the overview. The rest go to the client under the pointer. Touchscreen swipes run the same way, but their content
+  // stays under the fingers.
   class Gestures {
   public:
     Gestures(Cursor& cursor, SessionContext session, InputTargets targets, InputPath path);
@@ -48,6 +49,11 @@ namespace umbriel {
     [[nodiscard]] bool beginPointerScroll(Workspace* workspace);
     void updatePointerScroll(double dx, double dy, uint32_t timeMsec);
     void endPointerScroll(bool cancelled, uint32_t timeMsec);
+    // A swipe that started at a point of a touchscreen, in layout pixels. Beginning again with another finger count
+    // replaces a swipe that has not picked its direction. False when the swipe belongs to the client.
+    [[nodiscard]] bool beginTouchSwipe(uint32_t fingers, double lx, double ly);
+    void updateTouchSwipe(double dx, double dy, uint32_t timeMsec);
+    void endTouchSwipe(bool cancelled, uint32_t timeMsec);
     // A gesture or pointer scroll is moving compositor content.
     bool movingContent() const {
       return m_state != State::Idle && m_state != State::Forward && m_state != State::Pending;
@@ -74,6 +80,13 @@ namespace umbriel {
     void handlePinchEnd(void* data);
     void handleHoldBegin(void* data);
     void handleHoldEnd(void* data);
+
+    // Waits for enough travel to tell the direction, which decides what the swipe drives.
+    void awaitDirection(uint32_t fingers, int naturalScrollDirection);
+    // The output the swipe acts on.
+    DesktopOutput* swipeOutput() const;
+    // Makes `pixels` of touchscreen travel drive what `units` of touchpad travel do.
+    void scaleTouchTravel(double units, double pixels);
 
     void finishScroll(bool cancelled, uint32_t timeMsec);
     void finishSwitch(bool cancelled, uint32_t timeMsec);
@@ -105,6 +118,12 @@ namespace umbriel {
     State m_state = State::Idle;
     double m_accumX = 0;
     double m_accumY = 0;
+    // The swipe is on a touchscreen and started here.
+    bool m_touch = false;
+    double m_touchX = 0;
+    double m_touchY = 0;
+    // Touchpad units per unit of swipe travel, once the direction is known.
+    double m_travelScale = 1.0;
     DesktopOutput* m_output = nullptr;
     // Workspace axis of the preferred output, captured when the three-finger
     // gesture locks. An in-flight gesture keeps it even over another output.

@@ -34,6 +34,8 @@ namespace umbriel {
     // Finger travel for a full overview open or close. One workspace of the three-finger switch travels the same
     // distance, so the hand reads one gesture distance on either side of the overview.
     constexpr double kOverviewDistancePx = 300.0;
+    // Share of a touchscreen's height that opens or closes the overview.
+    constexpr double kTouchOverviewShare = 0.4;
     // Scale change from the pinch start (1.0) for a full overview open or close.
     constexpr double kPinchOverviewSpan = 0.25;
 
@@ -58,12 +60,16 @@ namespace umbriel {
   void Gestures::onSwipeUpdate(wl_listener* listener, void* data) {
     Gestures* self;
     self = wl_container_of(listener, self, m_swipeUpdate);
-    self->handleSwipeUpdate(data);
+    if (!self->m_touch) {
+      self->handleSwipeUpdate(data);
+    }
   }
   void Gestures::onSwipeEnd(wl_listener* listener, void* data) {
     Gestures* self;
     self = wl_container_of(listener, self, m_swipeEnd);
-    self->handleSwipeEnd(data);
+    if (!self->m_touch) {
+      self->handleSwipeEnd(data);
+    }
   }
   void Gestures::onPinchBegin(wl_listener* listener, void* data) {
     Gestures* self;
@@ -336,6 +342,58 @@ namespace umbriel {
     }
   }
 
+  // ===== Touchscreen swipes =====
+
+  bool Gestures::beginTouchSwipe(uint32_t fingers, double lx, double ly) {
+    const SwipeSlots* slots = swipeSlots(config().input.touchpad.gestures, fingers);
+    if (slots == nullptr
+        || forwardsSwipe(*slots)
+        || m_session.state.hidden()
+        || m_path.selection.selecting()
+        || movingContent()) {
+      return false;
+    }
+    cancelActive();
+    m_touch = true;
+    m_touchX = lx;
+    m_touchY = ly;
+    awaitDirection(fingers, 1);
+    return true;
+  }
+
+  void Gestures::updateTouchSwipe(double dx, double dy, uint32_t timeMsec) {
+    if (m_touch) {
+      wlr_pointer_swipe_update_event event{
+          .pointer = nullptr, .time_msec = timeMsec, .fingers = m_fingers, .dx = dx, .dy = dy
+      };
+      handleSwipeUpdate(&event);
+    }
+  }
+
+  void Gestures::endTouchSwipe(bool cancelled, uint32_t timeMsec) {
+    if (m_touch) {
+      wlr_pointer_swipe_end_event event{.pointer = nullptr, .time_msec = timeMsec, .cancelled = cancelled};
+      handleSwipeEnd(&event);
+      m_touch = false;
+    }
+  }
+
+  void Gestures::scaleTouchTravel(double units, double pixels) { m_travelScale = units / std::max(1.0, pixels); }
+
+  DesktopOutput* Gestures::swipeOutput() const {
+    return m_touch ? m_targets.outputs.at(m_touchX, m_touchY) : m_targets.outputs.preferred();
+  }
+
+  void Gestures::awaitDirection(uint32_t fingers, int naturalScrollDirection) {
+    m_state = State::Pending;
+    m_fingers = fingers;
+    m_naturalScrollDirection = naturalScrollDirection;
+    m_travelScale = 1.0;
+    m_accumX = 0;
+    m_accumY = 0;
+    m_output = nullptr;
+  }
+
   // ===== Swipe handlers =====
 
   void Gestures::handleSwipeBegin(void* data) {
@@ -351,15 +409,10 @@ namespace umbriel {
     if (m_state != State::Idle) {
       cancelActive();
     }
+    m_touch = false;
     const SwipeSlots* slots = swipeSlots(config().input.touchpad.gestures, event->fingers);
     if (slots != nullptr && !forwardsSwipe(*slots)) {
-      // The direction decides what the swipe drives, so wait for enough travel to tell it.
-      m_naturalScrollDirection = touchpadGestureDirection(event->pointer);
-      m_fingers = event->fingers;
-      m_state = State::Pending;
-      m_accumX = 0;
-      m_accumY = 0;
-      m_output = nullptr;
+      awaitDirection(event->fingers, touchpadGestureDirection(event->pointer));
       return;
     }
     m_state = State::Forward;
@@ -376,6 +429,8 @@ namespace umbriel {
       return;
     }
 
+    const double dx = event->dx * m_travelScale;
+    const double dy = event->dy * m_travelScale;
     switch (m_state) {
     case State::Forward:
       m_client.updateSwipe(event->time_msec, event->dx, event->dy);
@@ -422,8 +477,7 @@ namespace umbriel {
       case SwipeAction::Workspaces:
         break;
       }
-      wlr_output* wlrOut = m_targets.outputs.preferredWlr();
-      DesktopOutput* out = DesktopOutput::from(wlrOut);
+      DesktopOutput* out = swipeOutput();
       if (out == nullptr || m_targets.desktop.workspaces.groupOn(out) == nullptr) {
         m_state = State::Idle;
         return;
@@ -446,6 +500,11 @@ namespace umbriel {
             static_cast<double>(ws->scrollViewportExtent()) / kSwipeViewportPx * m_naturalScrollDirection;
         if (!beginScroll(ws, scale, ScrollSource::Swipe)) {
           m_state = State::Idle;
+          return;
+        }
+        if (m_touch) {
+          scaleTouchTravel(kSwipeViewportPx, m_viewportPrimary);
+          updateScroll((m_scrollVertical ? m_accumY : m_accumX) * m_travelScale, event->time_msec);
         }
       } else {
         // Travel along the workspace axis switches workspaces.
@@ -462,7 +521,13 @@ namespace umbriel {
         m_state = State::Switch;
         // The travel that decided the axis is this gesture's first reading, so the slide moves with the fingers from
         // the frame the lock happens instead of after it.
-        updateSwitch(m_workspaceAxis == WorkspaceAxis::Horizontal ? event->dx : event->dy, event->time_msec);
+        if (m_touch) {
+          const wlr_box box = out->layoutBox();
+          scaleTouchTravel(kSwipeWorkspacePx, horizontalTravel ? box.width : box.height);
+          updateSwitch((horizontalTravel ? m_accumX : m_accumY) * m_travelScale, event->time_msec);
+        } else {
+          updateSwitch(horizontalTravel ? event->dx : event->dy, event->time_msec);
+        }
       }
       return;
     }
@@ -470,13 +535,13 @@ namespace umbriel {
     case State::Scroll: {
       // Natural: fingers move against the strip axis → content follows them. Past either edge the strip is
       // rubber-banded rather than clamped; the release resolves the overscroll.
-      updateScroll(m_scrollVertical ? event->dy : event->dx, event->time_msec);
+      updateScroll(m_scrollVertical ? dy : dx, event->time_msec);
       return;
     }
 
     case State::Switch: {
       // slideApply needs a live slide. Another workspace change (a switch, a reorder) can settle it under the fingers.
-      DesktopOutput* out = m_targets.outputs.preferred();
+      DesktopOutput* out = swipeOutput();
       if (out == nullptr
           || m_targets.desktop.workspaces.groupOn(out) != m_switchGroup
           || !m_switchGroup->slide().active()) {
@@ -486,7 +551,7 @@ namespace umbriel {
         m_state = State::Idle;
         return;
       }
-      updateSwitch(m_workspaceAxis == WorkspaceAxis::Horizontal ? event->dx : event->dy, event->time_msec);
+      updateSwitch(m_workspaceAxis == WorkspaceAxis::Horizontal ? dx : dy, event->time_msec);
       return;
     }
 
@@ -502,14 +567,12 @@ namespace umbriel {
         m_state = State::Idle;
         return;
       }
-      overview.navigation().update(
-          -event->dx * m_naturalScrollDirection, -event->dy * m_naturalScrollDirection, event->time_msec
-      );
+      overview.navigation().update(-dx * m_naturalScrollDirection, -dy * m_naturalScrollDirection, event->time_msec);
       return;
     }
 
     case State::Overview:
-      updateOverview(travelAlong(m_overviewDirection, event->dx, event->dy), event->time_msec);
+      updateOverview(travelAlong(m_overviewDirection, dx, dy), event->time_msec);
       return;
 
     case State::Idle:
@@ -573,8 +636,11 @@ namespace umbriel {
   void Gestures::beginOverviewGesture(SwipeDirection direction, bool spread, uint32_t timeMsec) {
     enterOverviewGesture(spread);
     m_overviewDirection = direction;
+    if (const DesktopOutput* output = swipeOutput(); m_touch && output != nullptr) {
+      scaleTouchTravel(kOverviewDistancePx, output->layoutBox().height * kTouchOverviewShare);
+    }
     // The travel that decided the direction is the first reading, so the overview follows the fingers from the start.
-    updateOverview(travelAlong(direction, m_accumX, m_accumY), timeMsec);
+    updateOverview(travelAlong(direction, m_accumX, m_accumY) * m_travelScale, timeMsec);
   }
 
   void Gestures::updateOverview(double travel, uint32_t timeMsec) {

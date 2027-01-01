@@ -271,7 +271,7 @@ numlock_toggle = true
 # enabled = true
 # map_to_output = "eDP-1"
 
-# Touchpad swipes per finger count and direction: "workspaces", "overview",
+# Touchpad and touchscreen swipes per finger count and direction: "workspaces", "overview",
 # "overview_spread", or "none". Pinch per finger count: "zoom", "overview",
 # "overview_spread", or "none"; pinch_multiplier scales the zoom speed.
 # https://docs.noctalia.dev/umbriel/input/#touchpad-gestures
