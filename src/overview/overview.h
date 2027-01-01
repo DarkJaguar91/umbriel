@@ -14,6 +14,7 @@
 #include "overview/search.h"
 #include "overview/stage.h"
 #include "overview/switcher.h"
+#include "overview/touch.h"
 #include "overview/zoom.h"
 
 #include <cstdint>
@@ -120,6 +121,11 @@ namespace umbriel {
     void handleMotion(double lx, double ly, uint32_t timeMsec, bool positionChanged);
     void handleAxisNotch(bool vertical, double direction, double lx, double ly);
     void handleTouchpadAxis(wlr_pointer* pointer, bool vertical, double delta, uint32_t timeMsec, double lx, double ly);
+    void handleTouchDown(int32_t id, double lx, double ly);
+    // These return whether the finger came down on the overview.
+    bool handleTouchMotion(int32_t id, double lx, double ly, uint32_t timeMsec);
+    bool handleTouchUp(int32_t id, uint32_t timeMsec);
+    bool handleTouchCancel(int32_t id);
     bool handleFallbackKey(uint32_t keysym, uint32_t modifiers);
     // Clear pending badge input for directional focus while interactive. Configured actions retain their regular
     // handlers throughout the closing animation.
@@ -168,6 +174,7 @@ namespace umbriel {
     CardDrag m_drag;
     FilmstripNavigation m_navigation;
     FilmstripPointer m_pointer;
+    OverviewTouch m_touch;
     WindowSwitcher m_switcher;
 
     // The window the running close hands focus to, and whether the pointer goes along.

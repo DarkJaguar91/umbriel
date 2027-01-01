@@ -19,8 +19,8 @@ namespace umbriel {
   class Workspace;
   enum class WorkspaceAxis;
 
-  // Moves through the filmstrip: across workspace rows, and along the strip of one row. A swipe or finger scroll in
-  // flight keeps the output, row and device it began on.
+  // Moves through the filmstrip: across workspace rows, and along the strip of one row. A swipe, finger scroll or touch
+  // in flight keeps the output, row and device it began on.
   class FilmstripNavigation {
   public:
     FilmstripNavigation(
@@ -31,8 +31,8 @@ namespace umbriel {
     FilmstripNavigation(const FilmstripNavigation&) = delete;
     FilmstripNavigation& operator=(const FilmstripNavigation&) = delete;
 
-    // Swipe and finger-scroll input both arrive as content-direction deltas and share one lifetime; the source only
-    // selects the travel distances and decides who may end the gesture.
+    // Every source arrives as content-direction deltas and shares one lifetime; the source only selects the travel
+    // distances and decides who may end the gesture. A touch has no pointer.
     void begin(wlr_pointer* pointer, NavigationSource source, double lx, double ly);
     void update(double dx, double dy, uint32_t timeMsec);
     void end(bool cancelled, uint32_t timeMsec, NavigationSource source);
@@ -48,6 +48,7 @@ namespace umbriel {
     void axis(wlr_pointer* pointer, bool vertical, double delta, uint32_t timeMsec, double lx, double ly);
     void frame();
     bool scrolling() const { return m_pointer != nullptr && m_source == NavigationSource::Scroll; }
+    bool touching() const { return m_output != nullptr && m_source == NavigationSource::Touch; }
 
     // One wheel notch at a point: a row along the workspace axis, a column across it.
     void step(bool vertical, int sign, double lx, double ly);

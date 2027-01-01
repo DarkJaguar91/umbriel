@@ -8,10 +8,11 @@
 
 namespace umbriel {
 
-  // Which touchpad stream drives an overview gesture. libinput reports two-finger scrolling as unaccelerated scroll
+  // Which input stream drives an overview gesture. libinput reports two-finger scrolling as unaccelerated scroll
   // units and three-finger swipes as pointer-accelerated motion, so the same physical travel arrives as different
-  // numbers and each stream carries its own distances.
-  enum class NavigationSource : uint8_t { Scroll, Swipe };
+  // numbers and each stream carries its own distances. A touchscreen reports layout pixels, and the content stays under
+  // the finger.
+  enum class NavigationSource : uint8_t { Scroll, Swipe, Touch };
 
   // Content-direction touchpad deltas, shared by finger axes and swipe events.
   // Keep axis selection separate from scene state so diagonal input and release

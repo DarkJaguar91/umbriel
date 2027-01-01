@@ -78,7 +78,7 @@ namespace umbriel {
     cancel();
     OutputPresentation* output = m_stage.on(m_stage.scene().outputs.at(lx, ly));
     const WorkspaceGroup* group = output != nullptr ? output->group() : nullptr;
-    if (!m_stage.zoom().open() || pointer == nullptr || group == nullptr) {
+    if (!m_stage.zoom().open() || (pointer == nullptr && source != NavigationSource::Touch) || group == nullptr) {
       return;
     }
     m_output = &output->output();
@@ -90,7 +90,9 @@ namespace umbriel {
       m_workspace = hit && hit->output == output ? hit->workspace : group->active();
     }
     m_pointer = pointer;
-    wl_signal_add(&pointer->base.events.destroy, &m_deviceDestroy);
+    if (pointer != nullptr) {
+      wl_signal_add(&pointer->base.events.destroy, &m_deviceDestroy);
+    }
     m_source = source;
     m_travel.reset();
     m_started = false;
@@ -125,11 +127,14 @@ namespace umbriel {
     if (!m_started) {
       m_started = true;
       m_start = output.scroll().current();
-      m_scale = OverviewNavigation::travelScale(
-          1.0, OverviewZoom::settled(),
-          m_horizontalRows ? overview.scrollFactorHorizontal : overview.scrollFactorVertical,
-          OverviewNavigation::travelFor(m_source).workspace
-      );
+      const auto metrics = output.metrics(OverviewZoom::settled());
+      m_scale = m_source == NavigationSource::Touch && metrics
+          ? 1.0 / metrics->rowStep()
+          : OverviewNavigation::travelScale(
+                1.0, OverviewZoom::settled(),
+                m_horizontalRows ? overview.scrollFactorHorizontal : overview.scrollFactorVertical,
+                OverviewNavigation::travelFor(m_source).workspace
+            );
     }
     const auto last = static_cast<double>(output.group()->workspaceCount() - 1);
     // Scrolling the rows also stops any settle still running on this output; row animations elsewhere and the zoom
@@ -152,11 +157,13 @@ namespace umbriel {
       m_started = true;
       m_start = strip.scroll();
       m_centered = strip.centeredRest();
-      m_scale = OverviewNavigation::travelScale(
-          viewport, OverviewZoom::settled(),
-          m_horizontalRows ? overview.scrollFactorVertical : overview.scrollFactorHorizontal,
-          OverviewNavigation::travelFor(m_source).viewport
-      );
+      m_scale = m_source == NavigationSource::Touch
+          ? 1.0 / OverviewZoom::settled()
+          : OverviewNavigation::travelScale(
+                viewport, OverviewZoom::settled(),
+                m_horizontalRows ? overview.scrollFactorVertical : overview.scrollFactorHorizontal,
+                OverviewNavigation::travelFor(m_source).viewport
+            );
     }
     // Centering an edge column parks the strip past the last column, so the band opens onto the scroll the gesture
     // started from: the fingers bring the strip back in, not the pan's first frame.
@@ -325,8 +332,8 @@ namespace umbriel {
   void FilmstripNavigation::axis(
       wlr_pointer* pointer, bool vertical, double delta, uint32_t timeMsec, double lx, double ly
   ) {
-    // A three-finger swipe owns the overview until it ends; finger scrolling cannot arrive during one anyway.
-    if (m_pointer != nullptr && m_source != NavigationSource::Scroll) {
+    // A three-finger swipe or a touch owns the overview until it ends.
+    if (m_output != nullptr && m_source != NavigationSource::Scroll) {
       return;
     }
     if (pointer != m_pointer) {

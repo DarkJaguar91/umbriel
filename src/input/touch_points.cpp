@@ -140,14 +140,10 @@ namespace umbriel {
     wlr_cursor_absolute_to_layout_coords(m_cursor.wlr(), &event.touch->base, event.x, event.y, &lx, &ly);
     const SurfaceHit hit = m_targets.hitTest.viewAt(lx, ly);
 
-    // A tap in overview activates like a left click.
     if (Overview& overview = m_targets.desktop.overview; overview.active()
         && !m_session.state.hidden()
         && (overview.switching() || !overviewPassthroughLayer(hit.layer))) {
-      if (overview.interactive()) {
-        overview.handleButton(BTN_LEFT, true, lx, ly, event.time_msec);
-        overview.handleButton(BTN_LEFT, false, lx, ly, event.time_msec);
-      }
+      overview.handleTouchDown(event.touch_id, lx, ly);
       return;
     }
 
@@ -201,6 +197,9 @@ namespace umbriel {
       releaseEmulated(event.time_msec);
       return;
     }
+    if (m_targets.desktop.overview.handleTouchUp(event.touch_id, event.time_msec)) {
+      return;
+    }
     wlr_seat_touch_notify_up(m_session.seat.seat(), event.time_msec, event.touch_id);
   }
 
@@ -220,6 +219,13 @@ namespace umbriel {
       return;
     }
 
+    double lx = 0;
+    double ly = 0;
+    wlr_cursor_absolute_to_layout_coords(m_cursor.wlr(), &event.touch->base, event.x, event.y, &lx, &ly);
+    if (m_targets.desktop.overview.handleTouchMotion(event.touch_id, lx, ly, event.time_msec)) {
+      return;
+    }
+
     wlr_seat* seat = m_session.seat.seat();
     wlr_touch_point* point = wlr_seat_touch_get_point(seat, event.touch_id);
     if (point == nullptr) {
@@ -231,9 +237,6 @@ namespace umbriel {
       return;
     }
 
-    double lx = 0;
-    double ly = 0;
-    wlr_cursor_absolute_to_layout_coords(m_cursor.wlr(), &event.touch->base, event.x, event.y, &lx, &ly);
     const std::optional<SurfacePoint> local = m_cursor.surfacePointAt(point->surface, lx, ly);
     if (!local) {
       kLog.warn(
@@ -249,6 +252,9 @@ namespace umbriel {
     m_path.activity.noteContinued();
     if (emulates(event.touch_id)) {
       releaseEmulated(event.time_msec);
+      return;
+    }
+    if (m_targets.desktop.overview.handleTouchCancel(event.touch_id)) {
       return;
     }
 

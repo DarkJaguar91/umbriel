@@ -67,6 +67,7 @@ Press `Mod+O` by default, or use an [overview action](actions.md#overview). Open
 - Use the wheel to navigate vertically and Shift+wheel horizontally.
 - Hold the middle button to pan the filmstrip across the workspace axis and step workspace rows along it.
 - With `right_button_pan = true`, hold the right button and drag to navigate the same way.
+- On a touchscreen, tap to select, or drag with one finger to scroll.
 - Use a four-finger swipe up to open the overview and down to close it, or bind other directions in [touchpad gestures](input.md#touchpad-gestures).
 
 Two-finger scrolling and three-finger swipes navigate continuously. Movement along the output's [workspace axis](workspaces-configuration.md#workspace-axis) moves between workspaces. Movement across it pans a scrolling workspace preview. Dwindle and Master layouts have no strip to pan.
@@ -75,7 +76,7 @@ While dragging a card, use either mouse wheel, Shift+wheel or two-finger scrolli
 
 Scrolling keeps focus and the active workspace unchanged. Release to drop the card at the new location and activate its destination, or press Escape to cancel.
 
-Touchpad `natural_scroll` controls gesture direction. The horizontal and vertical overview factors adjust gesture distance and wheel sensitivity without changing application scrolling.
+Touchpad `natural_scroll` controls gesture direction. The horizontal and vertical overview factors adjust gesture distance and wheel sensitivity without changing application scrolling. On a touchscreen the previews stay under the finger, so neither applies.
 
 #### Which window actions act on
 

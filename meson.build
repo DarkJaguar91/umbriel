@@ -1310,6 +1310,7 @@ core_sources = files(
   'src/overview/search.cpp',
   'src/overview/app_icons.cpp',
   'src/overview/switcher.cpp',
+  'src/overview/touch.cpp',
   'src/overview/window_mirror.cpp',
   'src/overview/surface_mirror.cpp',
   'src/overview/spread.cpp',

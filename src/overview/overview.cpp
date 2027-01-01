@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <linux/input-event-codes.h>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -84,7 +85,7 @@ namespace umbriel {
             m_stage, m_drag, m_pointer, focus,
             {.recent = desktop.views, .overview = *this, .hold = m_hooks.pointer.hold}
         ),
-        m_pointer(m_stage, m_drag, m_navigation, m_hooks),
+        m_pointer(m_stage, m_drag, m_navigation, m_hooks), m_touch(m_navigation),
         m_switcher(m_session, m_context, desktop.views, focus, m_hooks, [this] { return makeRoomForSwitcher(); }) {
     m_context.scene.clock.add(this);
   }
@@ -848,6 +849,38 @@ namespace umbriel {
     } else {
       m_navigation.axis(pointer, vertical, delta, timeMsec, lx, ly);
     }
+  }
+
+  // -: touchscreen
+
+  void Overview::handleTouchDown(int32_t id, double lx, double ly) { m_touch.down(id, lx, ly); }
+
+  bool Overview::handleTouchMotion(int32_t id, double lx, double ly, uint32_t timeMsec) {
+    if (!m_touch.holds(id)) {
+      return false;
+    }
+    m_touch.motion(id, lx, ly, timeMsec);
+    return true;
+  }
+
+  bool Overview::handleTouchUp(int32_t id, uint32_t timeMsec) {
+    if (!m_touch.holds(id)) {
+      return false;
+    }
+    // A tap acts like a left click.
+    if (const auto tap = m_touch.up(id, timeMsec)) {
+      handleButton(BTN_LEFT, true, tap->lx, tap->ly, timeMsec);
+      handleButton(BTN_LEFT, false, tap->lx, tap->ly, timeMsec);
+    }
+    return true;
+  }
+
+  bool Overview::handleTouchCancel(int32_t id) {
+    if (!m_touch.holds(id)) {
+      return false;
+    }
+    m_touch.cancel(id);
+    return true;
   }
 
   Workspace* Overview::pointerScrollWorkspace(double lx, double ly) const {
