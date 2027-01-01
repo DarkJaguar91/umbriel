@@ -3,6 +3,7 @@
 #include "core/session_context.h"
 #include "input/input_path.h"
 #include "input/input_targets.h"
+#include "input/touch_swipe.h"
 
 #include <cstdint>
 #include <optional>
@@ -17,12 +18,13 @@ struct wlr_touch_up_event;
 namespace umbriel {
 
   class Cursor;
+  class Gestures;
 
   // Fingers on a touchscreen, from their first contact to their last. Clients without touch support get one of them as
   // a held left button.
   class TouchPoints {
   public:
-    TouchPoints(Cursor& cursor, SessionContext session, InputTargets targets, InputPath path);
+    TouchPoints(Cursor& cursor, SessionContext session, InputTargets targets, InputPath path, Gestures& gestures);
     ~TouchPoints();
 
     TouchPoints(const TouchPoints&) = delete;
@@ -47,6 +49,8 @@ namespace umbriel {
     // Moves the pointer to a finger's position on the device.
     void movePointer(wlr_touch* touch, uint32_t timeMsec, double x, double y);
     void releaseEmulated(uint32_t timeMsec);
+    // A swipe claimed the finger that just landed. Takes the ones before it back from whoever holds them.
+    void takeBackFingers(uint32_t timeMsec);
 
     Cursor& m_cursor;
     SessionContext m_session;
@@ -54,6 +58,7 @@ namespace umbriel {
     InputPath m_path;
     // Touch point being delivered as wl_pointer to a surface without wl_touch; its address is the button source.
     std::optional<int32_t> m_emulated;
+    TouchSwipe m_swipe;
     wl_listener m_down{};
     wl_listener m_up{};
     wl_listener m_motion{};

@@ -70,7 +70,7 @@ namespace umbriel {
         m_grab(*this, session, scene, targets, gestures), m_dragEdgeScroll(*wlr(), session, targets, m_grab),
         m_frameControls(*this, session, targets, path.bindings), m_wheel(*this, session, targets, path),
         m_buttons(*this, session, targets, path, m_hooks.buttons), m_dwell(*wlr(), session, scene.effects, m_buttons),
-        m_touchPoints(*this, session, targets, path), m_tabletTools(*this, session, targets, path) {
+        m_touchPoints(*this, session, targets, path, gestures), m_tabletTools(*this, session, targets, path) {
     wlr_cursor_attach_output_layout(wlr(), m_targets.outputs.layout());
     auto& events = wlr()->events;
     m_motion.notify = onMotion;

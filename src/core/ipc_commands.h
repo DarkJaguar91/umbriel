@@ -58,6 +58,7 @@ namespace umbriel {
     ClockResume,
     SwipeTest,
     PinchTest,
+    TouchTest,
     AnimationCaptureFail,
     BlurCompositeSplit,
     EventPacingHold,
@@ -163,6 +164,9 @@ namespace umbriel {
   inline constexpr std::array kIpcOnOffChoices{std::string_view{"on"}, std::string_view{"off"}};
   inline constexpr std::array kIpcGesturePhaseChoices{
       std::string_view{"begin"}, std::string_view{"update"}, std::string_view{"end"}
+  };
+  inline constexpr std::array kIpcTouchPhaseChoices{
+      std::string_view{"down"}, std::string_view{"motion"}, std::string_view{"up"}, std::string_view{"cancel"}
   };
 #endif
 
@@ -397,6 +401,13 @@ namespace umbriel {
        .group = IpcCommandGroup::Harness,
        .arguments = IpcArguments::Words,
        .completion = {IpcArgCompletion::Kind::Choice, kIpcGesturePhaseChoices, "pinch phase"}},
+      {.command = IpcCommand::TouchTest,
+       .name = "touch-test",
+       .argSpec = "<down|motion|up|cancel> <ms> <id> [x y]",
+       .description = "inject touchscreen events, at fractions of the screen (harness only)",
+       .group = IpcCommandGroup::Harness,
+       .arguments = IpcArguments::Words,
+       .completion = {IpcArgCompletion::Kind::Choice, kIpcTouchPhaseChoices, "touch phase"}},
       {.command = IpcCommand::AnimationCaptureFail,
        .name = "animation-capture-fail",
        .argSpec = "<on|off>",

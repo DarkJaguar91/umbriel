@@ -14,6 +14,7 @@
 // with a bad serial, and n and N warp past the left and right edges.
 // SHORTCUTS_INHIBIT_CONTROL accepts i/u to create/destroy a shortcut inhibitor.
 // LOG_SWIPES logs the touchpad swipes the pointer focus receives.
+// LOG_TOUCHES binds wl_touch and logs the touches this surface receives.
 // REDRAW_CONTROL accepts a byte on stdin to commit another frame at the current size.
 // TEXT_INPUT_LATE_STATE (with ENABLE_TEXT_INPUT) sets surrounding text and content type in a
 // commit after the one that enables the text input, as Chromium does.
@@ -100,6 +101,8 @@ namespace {
     bool logModifiers = false;
     bool logPointerInput = false;
     bool logSwipes = false;
+    bool logTouches = false;
+    wl_touch* touch = nullptr;
     // Surface-local pointer position from the latest enter or motion.
     double pointerX = 0;
     double pointerY = 0;
@@ -441,8 +444,33 @@ namespace {
 
   // The harness creates and destroys virtual input devices while the client
   // runs, so capabilities appear and disappear rather than staying constant.
+  void touchDown(void*, wl_touch*, uint32_t, uint32_t, wl_surface*, int32_t id, wl_fixed_t, wl_fixed_t) {
+    std::println("touch-down {}", id);
+  }
+  void touchUp(void*, wl_touch*, uint32_t, uint32_t, int32_t id) { std::println("touch-up {}", id); }
+  void touchMotion(void*, wl_touch*, uint32_t, int32_t, wl_fixed_t, wl_fixed_t) {}
+  void touchFrame(void*, wl_touch*) {}
+  void touchCancel(void*, wl_touch*) { std::println("touch-cancel"); }
+  void touchShape(void*, wl_touch*, int32_t, wl_fixed_t, wl_fixed_t) {}
+  void touchOrientation(void*, wl_touch*, int32_t, wl_fixed_t) {}
+
+  constexpr wl_touch_listener kTouchListener = {
+      .down = touchDown,
+      .up = touchUp,
+      .motion = touchMotion,
+      .frame = touchFrame,
+      .cancel = touchCancel,
+      .shape = touchShape,
+      .orientation = touchOrientation,
+  };
+
   void seatCapabilities(void* data, wl_seat* seat, uint32_t capabilities) {
     auto& state = *static_cast<State*>(data);
+    if (state.logTouches && state.touch == nullptr && (capabilities & WL_SEAT_CAPABILITY_TOUCH) != 0) {
+      state.touch = wl_seat_get_touch(seat);
+      wl_touch_add_listener(state.touch, &kTouchListener, &state);
+      std::println("touch-ready");
+    }
     const bool hasPointer = (capabilities & WL_SEAT_CAPABILITY_POINTER) != 0;
     if (hasPointer && state.pointer == nullptr) {
       state.pointer = wl_seat_get_pointer(seat);
@@ -638,6 +666,7 @@ int main(int argc, char** argv) {
   state.logModifiers = std::getenv("LOG_MODIFIERS") != nullptr;
   state.logPointerInput = std::getenv("LOG_POINTER_INPUT") != nullptr;
   state.logSwipes = std::getenv("LOG_SWIPES") != nullptr;
+  state.logTouches = std::getenv("LOG_TOUCHES") != nullptr;
   if (mode == "move-on-press") {
     state.pressAction = PressAction::Move;
   } else if (mode == "move-on-motion") {

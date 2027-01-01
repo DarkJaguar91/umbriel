@@ -2,6 +2,7 @@
 
 #include "server/ipc/reply.h"
 
+struct wlr_backend;
 struct wlr_cursor;
 struct wlr_renderer;
 
@@ -23,6 +24,7 @@ namespace umbriel {
   nlohmann::json
   swipeForTest(wlr_cursor* cursor, const DesktopOutputs& outputs, const WorkspaceInventory& inventory, IpcArgs args);
   nlohmann::json pinchForTest(wlr_cursor* cursor, IpcArgs args);
+  nlohmann::json touchForTest(wlr_backend* backend, IpcArgs args);
   nlohmann::json animationCaptureFail(wlr_renderer* renderer, IpcArgs args);
   nlohmann::json blurCompositeSplit(wlr_renderer* renderer, const OutputTopology& topology, IpcArgs args);
   nlohmann::json eventPacingHold(IpcSubscriptions& events, IpcArgs args);

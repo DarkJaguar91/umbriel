@@ -152,6 +152,48 @@ namespace umbriel {
     return ipcOk();
   }
 
+  nlohmann::json touchForTest(wlr_backend* backend, IpcArgs args) {
+    std::istringstream input{joinArgs(args)};
+    std::string phase;
+    uint32_t time = 0;
+    int32_t id = 0;
+    double x = 0, y = 0;
+    input >> phase >> time >> id;
+    if (phase == "down" || phase == "motion") {
+      input >> x >> y;
+    }
+    std::string extra;
+    if (input.fail()
+        || (input >> extra)
+        || !std::isfinite(x)
+        || !std::isfinite(y)
+        || (phase != "down" && phase != "motion" && phase != "up" && phase != "cancel")) {
+      return ipcError("expected down|motion <ms> <id> <x> <y>, or up|cancel <ms> <id>");
+    }
+    // The headless backend has no touchscreen, so the first event plugs one in.
+    static constexpr wlr_touch_impl kImpl{.name = "touch-test"};
+    static wlr_touch touch{};
+    if (touch.impl == nullptr) {
+      wlr_touch_init(&touch, &kImpl, "touch-test");
+      wl_signal_emit_mutable(&backend->events.new_input, &touch.base);
+    }
+    if (phase == "down") {
+      wlr_touch_down_event event{.touch = &touch, .time_msec = time, .touch_id = id, .x = x, .y = y};
+      wl_signal_emit_mutable(&touch.events.down, &event);
+    } else if (phase == "motion") {
+      wlr_touch_motion_event event{.touch = &touch, .time_msec = time, .touch_id = id, .x = x, .y = y};
+      wl_signal_emit_mutable(&touch.events.motion, &event);
+    } else if (phase == "up") {
+      wlr_touch_up_event event{.touch = &touch, .time_msec = time, .touch_id = id};
+      wl_signal_emit_mutable(&touch.events.up, &event);
+    } else {
+      wlr_touch_cancel_event event{.touch = &touch, .time_msec = time, .touch_id = id};
+      wl_signal_emit_mutable(&touch.events.cancel, &event);
+    }
+    wl_signal_emit_mutable(&touch.events.frame, nullptr);
+    return ipcOk();
+  }
+
   nlohmann::json animationCaptureFail(wlr_renderer* renderer, IpcArgs args) {
     if (!onOrOff(args)) {
       return ipcError("expected on or off");

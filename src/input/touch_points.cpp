@@ -52,8 +52,10 @@ namespace umbriel {
     }
   } // namespace
 
-  TouchPoints::TouchPoints(Cursor& cursor, SessionContext session, InputTargets targets, InputPath path)
-      : m_cursor(cursor), m_session(session), m_targets(targets), m_path(path) {
+  TouchPoints::TouchPoints(
+      Cursor& cursor, SessionContext session, InputTargets targets, InputPath path, Gestures& gestures
+  )
+      : m_cursor(cursor), m_session(session), m_targets(targets), m_path(path), m_swipe(gestures) {
     auto& events = cursor.wlr()->events;
     m_down.notify = onDown;
     wl_signal_add(&events.touch_down, &m_down);
@@ -100,6 +102,7 @@ namespace umbriel {
   void TouchPoints::onFrame(wl_listener* listener, void* /*data*/) {
     TouchPoints* self;
     self = wl_container_of(listener, self, m_frame);
+    self->m_swipe.frame();
     wlr_seat_touch_notify_frame(self->m_session.seat.seat());
   }
 
@@ -139,6 +142,15 @@ namespace umbriel {
     double ly = 0;
     wlr_cursor_absolute_to_layout_coords(m_cursor.wlr(), &event.touch->base, event.x, event.y, &lx, &ly);
     const SurfaceHit hit = m_targets.hitTest.viewAt(lx, ly);
+
+    const bool swiping = m_swipe.ownsFingers();
+    m_swipe.down(event.touch_id, lx, ly, overviewPassthroughLayer(hit.layer));
+    if (m_swipe.ownsFingers()) {
+      if (!swiping) {
+        takeBackFingers(event.time_msec);
+      }
+      return;
+    }
 
     // A tap in overview activates like a left click.
     if (Overview& overview = m_targets.desktop.overview; overview.active()
@@ -195,8 +207,27 @@ namespace umbriel {
     wlr_seat_touch_notify_down(seat, hit.surface, event.time_msec, event.touch_id, hit.sx, hit.sy);
   }
 
+  void TouchPoints::takeBackFingers(uint32_t timeMsec) {
+    if (m_emulated) {
+      releaseEmulated(timeMsec);
+    }
+    wlr_seat* seat = m_session.seat.seat();
+    for (const int32_t id : m_swipe.fingers()) {
+      // Cancelling a client drops all of its points at once.
+      if (const wlr_touch_point* point = wlr_seat_touch_get_point(seat, id);
+          point != nullptr && point->client != nullptr) {
+        wlr_seat_touch_notify_cancel(seat, point->client);
+      }
+    }
+  }
+
   void TouchPoints::handleUp(const wlr_touch_up_event& event) {
     m_path.activity.noteContinued();
+    const bool swiping = m_swipe.ownsFingers();
+    m_swipe.up(event.touch_id, false, event.time_msec);
+    if (swiping) {
+      return;
+    }
     if (emulates(event.touch_id)) {
       releaseEmulated(event.time_msec);
       return;
@@ -215,6 +246,13 @@ namespace umbriel {
 
   void TouchPoints::handleMotion(const wlr_touch_motion_event& event) {
     m_path.activity.noteStarted();
+    double lx = 0;
+    double ly = 0;
+    wlr_cursor_absolute_to_layout_coords(m_cursor.wlr(), &event.touch->base, event.x, event.y, &lx, &ly);
+    m_swipe.motion(event.touch_id, lx, ly, event.time_msec);
+    if (m_swipe.ownsFingers()) {
+      return;
+    }
     if (emulates(event.touch_id)) {
       movePointer(event.touch, event.time_msec, event.x, event.y);
       return;
@@ -231,9 +269,6 @@ namespace umbriel {
       return;
     }
 
-    double lx = 0;
-    double ly = 0;
-    wlr_cursor_absolute_to_layout_coords(m_cursor.wlr(), &event.touch->base, event.x, event.y, &lx, &ly);
     const std::optional<SurfacePoint> local = m_cursor.surfacePointAt(point->surface, lx, ly);
     if (!local) {
       kLog.warn(
@@ -247,6 +282,11 @@ namespace umbriel {
 
   void TouchPoints::handleCancel(const wlr_touch_cancel_event& event) {
     m_path.activity.noteContinued();
+    const bool swiping = m_swipe.ownsFingers();
+    m_swipe.up(event.touch_id, true, event.time_msec);
+    if (swiping) {
+      return;
+    }
     if (emulates(event.touch_id)) {
       releaseEmulated(event.time_msec);
       return;

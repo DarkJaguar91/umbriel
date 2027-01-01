@@ -587,6 +587,7 @@ UMBRIEL_TEST(closedVocabulariesCompleteTheirWords) {
   CHECK_EQ(complete({"blur-composite-split", ""}), (std::vector<std::string>{"on", "off"}));
   CHECK_EQ(complete({"swipe-test", ""}), (std::vector<std::string>{"begin", "update", "end"}));
   CHECK_EQ(complete({"pinch-test", ""}), (std::vector<std::string>{"begin", "update", "end"}));
+  CHECK_EQ(complete({"touch-test", ""}), (std::vector<std::string>{"down", "motion", "up", "cancel"}));
 #endif
   // A command that reads its words in order offers nothing past the first.
   CHECK(complete({"output-destroy", "DP-1", ""}, values).empty());

@@ -241,6 +241,8 @@ namespace umbriel {
          }},
         {IpcCommand::PinchTest,
          [](Server& server, const IpcRequest& request) { return pinchForTest(server.cursor()->wlr(), request.args); }},
+        {IpcCommand::TouchTest,
+         [](Server& server, const IpcRequest& request) { return touchForTest(server.backend(), request.args); }},
         {IpcCommand::AnimationCaptureFail,
          [](Server& server, const IpcRequest& request) {
            return animationCaptureFail(server.renderer(), request.args);
