@@ -136,8 +136,15 @@ touch down 3 0.550 0.800
 move 4 0 -400
 lift 4
 expect "four fingers up" "true workspaces" overview_state
-"$UMBRIEL" msg overview-close > /dev/null
-"$UMBRIEL" settle > /dev/null
+land 3 400 800
+move 3 0 -400
+lift 3
+expect "three fingers in the overview" 2 active_workspace HEADLESS-1
+expect "three fingers in the overview" "true workspaces" overview_state
+land 4 400 300
+move 4 0 400
+lift 4
+expect "four fingers down" "false *" overview_state
 "$UMBRIEL" msg workspace-switch --index 1 > /dev/null
 
 # The swipe ends with the first finger to lift. The rest stay its own, so a finger that joins them starts nothing.

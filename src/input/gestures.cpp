@@ -208,7 +208,7 @@ namespace umbriel {
       finishOverview(true, 0);
       break;
     case State::OverviewSelect:
-      m_targets.desktop.overview.navigation().end(true, 0, NavigationSource::Swipe);
+      m_targets.desktop.overview.navigation().end(true, 0, navigationSource());
       m_state = State::Idle;
       break;
     case State::Forward:
@@ -454,8 +454,12 @@ namespace umbriel {
         if (const auto raise = openOverviewDirection(slots, direction, overview.spread())) {
           beginOverviewGesture(*raise, false, event->time_msec);
         } else if (swipeAction(slots, direction) == SwipeAction::Workspaces) {
-          const wlr_cursor* cursor = m_cursor.wlr();
-          overview.navigation().begin(event->pointer, NavigationSource::Swipe, cursor->x, cursor->y);
+          if (m_touch) {
+            overview.navigation().begin(nullptr, NavigationSource::Touch, m_touchX, m_touchY);
+          } else {
+            const wlr_cursor* cursor = m_cursor.wlr();
+            overview.navigation().begin(event->pointer, NavigationSource::Swipe, cursor->x, cursor->y);
+          }
           m_state = State::OverviewSelect;
           // Navigation has seen no travel yet: hand it what decided the direction, as it read every delta before.
           overview.navigation().update(
@@ -601,7 +605,7 @@ namespace umbriel {
       m_state = State::Idle;
       return;
     case State::OverviewSelect:
-      m_targets.desktop.overview.navigation().end(event->cancelled, event->time_msec, NavigationSource::Swipe);
+      m_targets.desktop.overview.navigation().end(event->cancelled, event->time_msec, navigationSource());
       m_state = State::Idle;
       return;
 

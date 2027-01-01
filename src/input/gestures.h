@@ -8,6 +8,7 @@
 #include "input/input_targets.h"
 #include "input/swipe_binding.h"
 #include "overview/hooks.h"
+#include "overview/navigation.h"
 
 #include <cstdint>
 #include <wayland-server-core.h>
@@ -83,6 +84,7 @@ namespace umbriel {
 
     // Waits for enough travel to tell the direction, which decides what the swipe drives.
     void awaitDirection(uint32_t fingers, int naturalScrollDirection);
+    NavigationSource navigationSource() const { return m_touch ? NavigationSource::Touch : NavigationSource::Swipe; }
     // The output the swipe acts on.
     DesktopOutput* swipeOutput() const;
     // Makes `pixels` of touchscreen travel drive what `units` of touchpad travel do.

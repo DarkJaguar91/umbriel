@@ -209,6 +209,7 @@ namespace umbriel {
     }
     wlr_seat* seat = m_session.seat.seat();
     for (const int32_t id : m_swipe.fingers()) {
+      m_targets.desktop.overview.handleTouchCancel(id);
       // Cancelling a client drops all of its points at once.
       if (const wlr_touch_point* point = wlr_seat_touch_get_point(seat, id);
           point != nullptr && point->client != nullptr) {
