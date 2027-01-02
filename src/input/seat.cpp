@@ -263,6 +263,12 @@ namespace umbriel {
       }
     }
     notifyPointerModifiers();
+    // A client sets the image for a tool only when the tool enters, so losing the pointer must not discard it.
+    if (event->new_surface == nullptr
+        && event->old_surface != nullptr
+        && m_cursor.tabletTools().focuses(wl_resource_get_client(event->old_surface->resource))) {
+      return;
+    }
     m_cursor.image().client().pointerFocusChanged(event->new_surface);
   }
 
