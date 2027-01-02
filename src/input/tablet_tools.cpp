@@ -60,6 +60,13 @@ namespace umbriel {
     return std::ranges::any_of(m_tools, [](const auto& tool) { return tool->tipDown; });
   }
 
+  bool TabletTools::focuses(const wl_client* client) const {
+    return std::ranges::any_of(m_tools, [client](const auto& tool) {
+      const wlr_surface* surface = tool->v2->focused_surface;
+      return surface != nullptr && wl_resource_get_client(surface->resource) == client;
+    });
+  }
+
   void TabletTools::onAxis(wl_listener* listener, void* data) {
     TabletTools* self;
     self = wl_container_of(listener, self, m_axis);
@@ -272,6 +279,9 @@ namespace umbriel {
         return;
       }
     }
+    // A surface the mouse was on keeps pointer focus. GTK repeats the motion at that position when its layout changes,
+    // which the client takes for input away from the tool.
+    m_cursor.focus().clear();
     wlr_tablet_v2_tablet_tool_notify_proximity_in(tool.v2, v2tablet, pointed.surface);
     wlr_tablet_v2_tablet_tool_notify_motion(tool.v2, pointed.sx, pointed.sy);
     m_cursor.forwardEffectPointer();

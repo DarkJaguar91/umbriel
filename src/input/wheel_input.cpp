@@ -231,6 +231,10 @@ namespace umbriel {
   void WheelInput::deliver(const Step& step) {
     step.accumulated(m_travel) = 0;
     wlr_seat* seat = m_session.seat.seat();
+    // A hovering tool takes pointer focus away, and the axis has no other target.
+    if (seat->pointer_state.focused_surface == nullptr && m_cursor.tabletTools().near() && m_targets.hold.none()) {
+      m_cursor.focus().refresh();
+    }
     wlr_surface* focused = seat->pointer_state.focused_surface;
     View* view = focused != nullptr ? View::fromSurface(wlr_surface_get_root_surface(focused)) : nullptr;
     const double scale = appScrollFactor(step.event.pointer, step.vertical, view);

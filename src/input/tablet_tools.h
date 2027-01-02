@@ -37,6 +37,8 @@ namespace umbriel {
     // Some tool hovers over a tablet, so it, and not a resting mouse, holds the cursor in place.
     bool near() const;
     bool tipDown() const;
+    // Some tool has one of the client's surfaces focused through tablet-v2.
+    bool focuses(const wl_client* client) const;
 
   private:
     struct Tool {
